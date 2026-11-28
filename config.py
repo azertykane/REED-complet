@@ -12,6 +12,14 @@ class Config:
         # Convert postgres:// to postgresql:// for SQLAlchemy
         if DATABASE_URL.startswith('postgres://'):
             DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+
+        # Render/Supabase may provide a SQLAlchemy psycopg v3 URL. The project
+        # ships psycopg2-binary, so use its matching dialect instead of failing
+        # at application boot when the optional psycopg v3 package is absent.
+        if DATABASE_URL.startswith('postgresql+psycopg://'):
+            DATABASE_URL = DATABASE_URL.replace(
+                'postgresql+psycopg://', 'postgresql+psycopg2://', 1
+            )
         
         SQLALCHEMY_DATABASE_URI = DATABASE_URL
     else:
