@@ -1,7 +1,9 @@
-# Minimal dependencies for the local SQLite Docker environment.
+# Runtime dependencies for the Docker image (local development and Render).
 Flask==2.3.3
 Werkzeug==2.3.8
 Flask-SQLAlchemy==3.0.5
+psycopg2-binary==2.9.9
+psycopg[binary]==3.2.10
 email-validator==2.0.0
 reportlab==4.0.4
 python-dotenv==1.0.0
