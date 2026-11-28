@@ -75,7 +75,7 @@ def ensure_database_columns():
             
             with db.engine.connect() as conn:
                 if 'region_universitaire' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN region_universitaire VARCHAR(100) DEFAULT "Dakar"'))
+                    conn.execute(text("ALTER TABLE student_request ADD COLUMN region_universitaire VARCHAR(100) DEFAULT 'Dakar'"))
                     print("✓ Colonne region_universitaire ajoutée")
                 
                 if 'categorie' not in columns:
