@@ -3,9 +3,9 @@ from datetime import timedelta
 
 class Config:
     # Security
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
+    SECRET_KEY = os.environ.get('SECRET_KEY')
     
-    # PostgreSQL configuration for Render
+    # PostgreSQL Supabase (use the Supabase pooler URL in production)
     DATABASE_URL = os.environ.get('DATABASE_URL')
     
     if DATABASE_URL:
@@ -25,23 +25,33 @@ class Config:
         'pool_pre_ping': True,
     }
     
-    # Upload configuration - IMPORTANT: Chemin ABSOLU pour Render
+    # Supabase Storage: this server-only key must never be exposed to browsers.
+    SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
+    SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+    SUPABASE_STORAGE_BUCKET = os.environ.get('SUPABASE_STORAGE_BUCKET', 'Reed-Doc')
+    USE_SUPABASE_STORAGE = bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
+
+    # Local fallback is for development only.
     UPLOAD_FOLDER = os.path.join(os.getcwd(), 'static/uploads')  # Chemin absolu
-    ALLOWED_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg'}
-    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16MB
+    ALLOWED_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg', 'mp4', 'mov', 'webm'}
+    MAX_CONTENT_LENGTH = 50 * 1024 * 1024  # REED-doc bucket limit: 50 MB
     
     # SendGrid configuration
     SENDGRID_API_KEY = os.environ.get('SENDGRID_API_KEY', '')
-    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER', 'commissionsociale.reed@gmail.com')
+    MAIL_DEFAULT_SENDER = os.environ.get('MAIL_DEFAULT_SENDER', '')
     
     # Admin credentials
-    ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', 'admin')
-    ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin123')
+    ADMIN_USERNAME = os.environ.get('ADMIN_USERNAME', '')
+    ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', '')
     
     # Session
-    PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=20)
+    SESSION_COOKIE_NAME = 'reed_session'
     
     # Production settings
-    SESSION_COOKIE_SECURE = True
+    FORCE_HTTPS = os.environ.get('FORCE_HTTPS', 'false').lower() == 'true'
+    SESSION_COOKIE_SECURE = FORCE_HTTPS
     SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SAMESITE = 'Strict'
+    WTF_CSRF_TIME_LIMIT = 3600
+    WTF_CSRF_SSL_STRICT = True

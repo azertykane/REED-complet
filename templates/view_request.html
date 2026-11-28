@@ -1,161 +1,33 @@
 {% extends "base.html" %}
-
-{% block title %}Détails de la Demande - Amicale des Étudiants{% endblock %}
-
+{% block title %}Détails de la demande - REED{% endblock %}
+{% macro document_card(label, icon, path) -%}
+<div class="col-md-6 col-lg-4 mb-3"><div class="card h-100"><div class="card-body text-center"><i class="fas {{ icon }} fa-2x text-primary mb-3"></i><h6>{{ label }}</h6>{% if path %}<a href="{{ url_for('serve_uploaded_file', filename=path) }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary mt-2"><i class="fas fa-eye me-1"></i>Voir</a>{% else %}<span class="badge bg-danger">Non fourni</span>{% endif %}</div></div></div>
+{%- endmacro %}
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h1 class="h2">
-            <i class="fas fa-file-alt me-2"></i>Demande #{{ request.id }}
-        </h1>
-        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-primary">
-            <i class="fas fa-arrow-left me-2"></i>Retour au tableau de bord
-        </a>
-    </div>
-    
-    <div class="card mb-4">
-        <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">
-                <i class="fas fa-user-graduate me-2"></i>Informations de l'étudiant
-            </h5>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-6 mb-3">
-                    <label class="form-label text-muted">Nom</label>
-                    <p class="fs-5">{{ request.nom }}</p>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <label class="form-label text-muted">Prénom</label>
-                    <p class="fs-5">{{ request.prenom }}</p>
-                </div>
-                <div class="col-12 mb-3">
-                    <label class="form-label text-muted">Adresse</label>
-                    <p class="fs-5">{{ request.adresse }}</p>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <label class="form-label text-muted">Téléphone</label>
-                    <p class="fs-5">{{ request.telephone }}</p>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <label class="form-label text-muted">Email</label>
-                    <p class="fs-5">{{ request.email }}</p>
-                </div>
-                <div class="col-md-6 mb-3">
-    <label class="form-label text-muted">Région universitaire</label>
-    <p class="fs-5">{{ request.region_universitaire }}</p>
-</div>
+    <div class="d-flex justify-content-between align-items-center mb-4"><h1 class="h2"><i class="fas fa-file-alt me-2"></i>Demande #{{ request.id }}</h1><a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-primary"><i class="fas fa-arrow-left me-2"></i>Retour au tableau de bord</a></div>
 
-                <div class="col-md-6 mb-3">
-                    <label class="form-label text-muted">Statut</label>
-                    <p>
-                        {% if request.status == 'pending' %}
-                        <span class="badge bg-warning">En attente</span>
-                        {% elif request.status == 'approved' %}
-                        <span class="badge bg-success">Approuvé</span>
-                        {% else %}
-                        <span class="badge bg-danger">Rejeté</span>
-                        {% endif %}
-                    </p>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <label class="form-label text-muted">Date de soumission</label>
-                    <p class="fs-5">{{ request.date_submitted.strftime('%d/%m/%Y %H:%M') }}</p>
-                </div>
-            </div>
-        </div>
-    </div>
-    
-    <div class="card">
-        <div class="card-header bg-primary text-white">
-            <h5 class="mb-0">
-                <i class="fas fa-file-pdf me-2"></i>Documents
-            </h5>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-6 mb-3">
-                    <div class="card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-graduation-cap fa-3x text-primary mb-3"></i>
-                            <h6>Certificat d'inscription</h6>
-                            {% if request.certificat_inscription %}
-                            <a href="{{ url_for('serve_uploaded_file', filename=request.certificat_inscription) }}" 
-                               target="_blank" class="btn btn-sm btn-primary mt-2">
-                                <i class="fas fa-eye me-1"></i>Voir
-                            </a>
-                            {% else %}
-                            <span class="badge bg-danger">Non fourni</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <div class="card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-id-card fa-3x text-primary mb-3"></i>
-                            <h6>CNI</h6>
-                            {% if request.copie_cni %}
-                            <a href="{{ url_for('serve_uploaded_file', filename=request.copie_cni) }}" 
-                               target="_blank" class="btn btn-sm btn-primary mt-2">
-                                <i class="fas fa-eye me-1"></i>Voir
-                            </a>
-                            {% else %}
-                            <span class="badge bg-danger">Non fourni</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <div class="card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-home fa-3x text-primary mb-3"></i>
-                            <h6>Certificat de résidence</h6>
-                            {% if request.certificat_residence %}
-                            <a href="{{ url_for('serve_uploaded_file', filename=request.certificat_residence) }}" 
-                               target="_blank" class="btn btn-sm btn-primary mt-2">
-                                <i class="fas fa-eye me-1"></i>Voir
-                            </a>
-                            {% else %}
-                            <span class="badge bg-danger">Non fourni</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <div class="card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-pen-fancy fa-3x text-primary mb-3"></i>
-                            <h6>Demande manuscrite</h6>
-                            {% if request.demande_manuscrite %}
-                            <a href="{{ url_for('serve_uploaded_file', filename=request.demande_manuscrite) }}" 
-                               target="_blank" class="btn btn-sm btn-primary mt-2">
-                                <i class="fas fa-eye me-1"></i>Voir
-                            </a>
-                            {% else %}
-                            <span class="badge bg-danger">Non fourni</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-6 mb-3">
-                    <div class="card">
-                        <div class="card-body text-center">
-                            <i class="fas fa-address-card fa-3x text-primary mb-3"></i>
-                            <h6>Carte membre REED</h6>
-                            {% if request.carte_membre_reed %}
-                            <a href="{{ url_for('serve_uploaded_file', filename=request.carte_membre_reed) }}" 
-                               target="_blank" class="btn btn-sm btn-primary mt-2">
-                                <i class="fas fa-eye me-1"></i>Voir
-                            </a>
-                            {% else %}
-                            <span class="badge bg-danger">Non fourni</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <div class="card mb-4"><div class="card-header bg-primary text-white"><h5 class="mb-0"><i class="fas fa-user-graduate me-2"></i>Informations du demandeur</h5></div><div class="card-body"><div class="row">
+        <div class="col-md-6 mb-3"><label class="form-label text-muted">Nom</label><p class="fs-5">{{ request.nom }}</p></div><div class="col-md-6 mb-3"><label class="form-label text-muted">Prénom</label><p class="fs-5">{{ request.prenom }}</p></div>
+        <div class="col-md-6 mb-3"><label class="form-label text-muted">Téléphone</label><p class="fs-5">{{ request.telephone }}</p></div><div class="col-md-6 mb-3"><label class="form-label text-muted">Email</label><p class="fs-5">{{ request.email }}</p></div>
+        <div class="col-12 mb-3"><label class="form-label text-muted">Adresse</label><p class="fs-5">{{ request.adresse }}</p></div>
+        {% if request.request_type == 'bourse' %}<div class="col-md-6 mb-3"><label class="form-label text-muted">Catégorie</label><p class="fs-5">{{ 'Élève' if request.categorie == 'eleve' else 'Étudiant' }}</p></div><div class="col-md-6 mb-3"><label class="form-label text-muted">Établissement</label><p class="fs-5">{{ request.etablissement or 'Non renseigné' }}</p></div><div class="col-md-6 mb-3"><label class="form-label text-muted">Date de naissance</label><p class="fs-5">{{ request.date_naissance or 'Non renseignée' }}</p></div><div class="col-md-6 mb-3"><label class="form-label text-muted">Lieu de naissance</label><p class="fs-5">{{ request.lieu_naissance or 'Non renseigné' }}</p></div>{% endif %}
+        <div class="col-md-6 mb-3"><label class="form-label text-muted">Statut</label><p>{% if request.status == 'pending' %}<span class="badge bg-warning">En attente</span>{% elif request.status == 'approved' %}<span class="badge bg-success">Approuvé</span>{% else %}<span class="badge bg-danger">Rejeté</span>{% endif %}</p></div><div class="col-md-6 mb-3"><label class="form-label text-muted">Date de soumission</label><p class="fs-5">{{ request.date_submitted.strftime('%d/%m/%Y %H:%M') }}</p></div>
+    </div></div></div>
+
+    {% if request.request_type == 'logement' %}<div class="card mb-4"><div class="card-header bg-primary text-white"><h5 class="mb-0"><i class="fas fa-key me-2"></i>Attribution du logement</h5></div><div class="card-body">{% if request.status != 'approved' %}<div class="alert alert-warning mb-0">Approuvez d'abord cette demande depuis le tableau de bord avant de publier son attribution.</div>{% else %}<form method="post" action="{{ url_for('update_logement_allocation', request_id=request.id) }}" class="row g-3"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="col-md-5"><label class="form-label" for="appartement">Appartement</label><input class="form-control" id="appartement" name="appartement" maxlength="100" value="{{ request.appartement or '' }}" placeholder="Ex. Fass"></div><div class="col-md-5"><label class="form-label" for="chambre">Chambre</label><input class="form-control" id="chambre" name="chambre" maxlength="100" value="{{ request.chambre or '' }}" placeholder="Ex. Chambre 12"></div><div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Enregistrer</button></div><p class="col-12 mb-0 text-muted small">Cette attribution apparaît automatiquement dans la liste publique des admis.</p></form>{% endif %}</div></div>{% endif %}
+
+    <div class="card"><div class="card-header bg-primary text-white"><h5 class="mb-0"><i class="fas fa-file-pdf me-2"></i>Documents</h5></div><div class="card-body"><div class="row">
+        {{ document_card('Demande manuscrite', 'fa-pen-fancy', request.demande_manuscrite) }}
+        {{ document_card('Certificat de résidence', 'fa-home', request.certificat_residence) }}
+        {{ document_card('Carte membre REED', 'fa-address-card', request.carte_membre_reed) }}
+        {% if request.request_type == 'bourse' and request.categorie == 'eleve' %}
+            {{ document_card('Certificat de scolarité', 'fa-school', request.certificat_scolarite) }}
+            {{ document_card('Bulletin S2', 'fa-file-alt', request.bulletin_s2) }}
+        {% else %}
+            {{ document_card("Certificat d'inscription", 'fa-graduation-cap', request.certificat_inscription) }}
+            {{ document_card('Copie CNI', 'fa-id-card', request.copie_cni) }}
+        {% endif %}
+    </div></div></div>
 </div>
 {% endblock %}

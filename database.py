@@ -25,6 +25,14 @@ class StudentRequest(db.Model):
     
     # Type de demande: logement ou bourse
     request_type = db.Column(db.String(20), nullable=False, default='logement')
+
+    # Parcours universitaire (demande de logement)
+    nouveau_bachelier = db.Column(db.Boolean, nullable=True)
+    niveau_etude = db.Column(db.String(10), nullable=True)
+
+    # Attribution décidée par l'administration pour les admis au logement
+    appartement = db.Column(db.String(100), nullable=True)
+    chambre = db.Column(db.String(100), nullable=True)
     
     # File paths for uploaded documents (logement)
     certificat_inscription = db.Column(db.String(300))

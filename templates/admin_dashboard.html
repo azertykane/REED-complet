@@ -2,6 +2,10 @@
 
 {% block title %}Tableau de bord Admin - REED{% endblock %}
 
+{% block body_class %}reed-admin-page{% endblock %}
+{% block navigation %}{% endblock %}
+{% block footer %}{% endblock %}
+
 {% block extra_css %}
 <style>
     :root {
@@ -14,6 +18,40 @@
         --info-cyan: #06B6D4;
         --dark-gray: #1F2937;
         --light-gray: #F3F4F6;
+    }
+
+    .reed-admin-page { background: #e6f2ff; color: #102744; }
+    .reed-admin-shell { min-height: 100vh; display: flex; }
+    .reed-admin-sidebar { width: 258px; flex: 0 0 258px; min-height: 100vh; padding: 25px 17px; background: #081b36; color: #e8f0f8; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+    .reed-admin-brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 24px; border-bottom: 1px solid rgba(255,255,255,.13); color: #fff; font-size: 17px; font-weight: 800; line-height: 1.15; }
+    .reed-admin-brand img { width: 46px; height: 46px; object-fit: contain; border-radius: 50%; }
+    .reed-admin-brand small { display: block; margin-top: 5px; color: #b9cbe0; font-size: 10px; font-weight: 400; }
+    .reed-admin-label { margin: 12px 10px 8px; color: #8ca7c3; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
+    .reed-admin-label-spaced { margin-top: 30px; }
+    .reed-admin-link, .reed-admin-back { display: flex; align-items: center; gap: 12px; padding: 11px 12px; margin: 2px 0; border-radius: 10px; color: #d6e2ef; font-size: 13px; font-weight: 650; transition: .2s ease; }
+    .reed-admin-link i { width: 17px; text-align: center; color: #d4af37; }
+    .reed-admin-link:hover { background: rgba(255,255,255,.07); color: #fff; }
+    .reed-admin-link.active { background: #d4af37; color: #081b36; font-weight: 800; }
+    .reed-admin-link.active i { color: #081b36; }
+    .reed-admin-back { margin-top: auto; border-top: 1px solid rgba(255,255,255,.12); border-radius: 0; padding-top: 22px; color: #b9cbe0; }
+    .reed-admin-content { max-width: none; padding: 36px clamp(18px,3vw,46px) !important; }
+    .reed-admin-content > .d-flex:first-child { padding-bottom: 24px; border-bottom: 1px solid #dbe6f2; }
+    .reed-admin-content h1 { color: #081b36 !important; letter-spacing: -.04em; }
+    .reed-admin-content .btn-primary { background: #081b36; }
+    .reed-admin-content .btn-info { background: #d4af37; border-color: #d4af37; color: #081b36; }
+    .reed-admin-content .card, .reed-admin-content .filter-card { border: 1px solid #d4e4f4 !important; border-radius: 14px !important; box-shadow: 0 4px 16px rgba(8,27,54,.05) !important; }
+    .reed-admin-content .nav-tabs-custom .nav-link.active::after { background: #d4af37; }
+    .reed-admin-content .nav-tabs-custom .nav-link.active { color: #081b36; }
+    .reed-admin-content .data-table thead th { background: #eef5fc; color: #526b84; }
+    .reed-admin-content .stat-card::before { background: #d4af37; }
+
+    @media (max-width: 991px) {
+        .reed-admin-shell { display: block; }
+        .reed-admin-sidebar { width: 100%; min-height: auto; height: auto; position: static; padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+        .reed-admin-brand { grid-column: 1 / -1; padding-bottom: 14px; }
+        .reed-admin-label { grid-column: 1 / -1; margin-top: 12px; }
+        .reed-admin-back { margin-top: 8px; padding-top: 12px; }
+        .reed-admin-content { padding: 24px 16px !important; }
     }
     
     .stat-card {
@@ -183,7 +221,23 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
+<div class="reed-admin-shell">
+    <aside class="reed-admin-sidebar">
+        <a class="reed-admin-brand" href="{{ url_for('index') }}">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo REED">
+            <span>REED Diamniadio<small>Espace d'administration</small></span>
+        </a>
+        <span class="reed-admin-label">ESPACE DE GESTION</span>
+        <a class="reed-admin-link active" href="#overview"><i class="fas fa-chart-pie"></i>Tableau de bord</a>
+        <a class="reed-admin-link" href="#all"><i class="fas fa-folder-open"></i>Toutes les demandes</a>
+        <a class="reed-admin-link" href="#logement"><i class="fas fa-home"></i>Logements</a>
+        <a class="reed-admin-link" href="#bourse"><i class="fas fa-graduation-cap"></i>Bourses</a>
+        <span class="reed-admin-label reed-admin-label-spaced">CONFIGURATION</span>
+        <a class="reed-admin-link" href="{{ url_for('admin_application_status') }}"><i class="fas fa-sliders-h"></i>Ouvertures / fermetures</a>
+        <a class="reed-admin-link" href="{{ url_for('download_report') }}"><i class="fas fa-file-pdf"></i>Rapports et exports</a>
+        <a class="reed-admin-back" href="{{ url_for('index') }}"><i class="fas fa-arrow-left"></i>Retour au site public</a>
+    </aside>
+    <div class="container-fluid py-4 reed-admin-content">
     <!-- En-tête -->
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <div>
@@ -233,6 +287,7 @@
             </div>
         </div>
     </div>
+</div>
 </div>
     <!-- Cartes statistiques -->
     <div class="row g-4 mb-4">

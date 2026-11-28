@@ -49,6 +49,7 @@
             <div class="card shadow border-0 mb-4">
                 <div class="card-body p-3 p-md-4">
                     <form method="POST" action="{{ url_for('formulaire') }}" enctype="multipart/form-data" id="demandeForm">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <h3 class="h5 mb-3 text-primary">
                             <i class="fas fa-user-circle me-2"></i>Informations personnelles
                         </h3>
@@ -85,6 +86,34 @@
         </select>
         <small class="form-text text-muted">Région où vous étudiez</small>
     </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-12 col-md-6 mb-3">
+                                <label class="form-label fw-semibold d-block">Nouveau bachelier ? *</label>
+                                <div class="btn-group" role="group" aria-label="Nouveau bachelier">
+                                    <input type="radio" class="btn-check" name="nouveau_bachelier" id="nouveau_bachelier_oui" value="oui" required>
+                                    <label class="btn btn-outline-primary" for="nouveau_bachelier_oui">Oui</label>
+
+                                    <input type="radio" class="btn-check" name="nouveau_bachelier" id="nouveau_bachelier_non" value="non" required>
+                                    <label class="btn btn-outline-primary" for="nouveau_bachelier_non">Non</label>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6 mb-3 d-none" id="niveau-etude-container">
+                                <label for="niveau_etude" class="form-label fw-semibold">Niveau d'etude *</label>
+                                <select class="form-select" id="niveau_etude" name="niveau_etude" disabled>
+                                    <option value="">Selectionnez votre niveau...</option>
+                                    <optgroup label="Licence">
+                                        <option value="L1">Licence L1</option>
+                                        <option value="L2">Licence L2</option>
+                                        <option value="L3">Licence L3</option>
+                                    </optgroup>
+                                    <optgroup label="Master">
+                                        <option value="M1">Master M1</option>
+                                        <option value="M2">Master M2</option>
+                                    </optgroup>
+                                </select>
+                            </div>
                         </div>
 
                         <hr class="my-4">
@@ -191,6 +220,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const progressContainer = document.getElementById('progress-container');
     const progressBar = document.getElementById('progress-bar');
     const progressText = document.getElementById('progress-text');
+    const niveauEtudeContainer = document.getElementById('niveau-etude-container');
+    const niveauEtude = document.getElementById('niveau_etude');
+    const nouveauBachelierInputs = form.querySelectorAll('input[name="nouveau_bachelier"]');
+
+    function toggleNiveauEtude() {
+        const estNouveauBachelier = form.querySelector('input[name="nouveau_bachelier"]:checked')?.value === 'oui';
+        niveauEtudeContainer.classList.toggle('d-none', estNouveauBachelier || !form.querySelector('input[name="nouveau_bachelier"]:checked'));
+        niveauEtude.disabled = estNouveauBachelier;
+        niveauEtude.required = !estNouveauBachelier;
+        if (estNouveauBachelier) {
+            niveauEtude.value = '';
+        }
+    }
+
+    nouveauBachelierInputs.forEach(input => input.addEventListener('change', toggleNiveauEtude));
     
     form.addEventListener('submit', function(e) {
         // Validation des fichiers
@@ -247,6 +291,9 @@ document.addEventListener('DOMContentLoaded', function() {
         progressContainer.classList.add('d-none');
         progressText.classList.add('d-none');
         progressBar.style.width = '0%';
+        niveauEtudeContainer.classList.add('d-none');
+        niveauEtude.disabled = true;
+        niveauEtude.required = false;
     });
 });
 </script>

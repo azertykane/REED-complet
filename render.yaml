@@ -8,18 +8,20 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: reed-db
-          property: connectionString
+        sync: false
+      - key: SUPABASE_URL
+        value: https://hhttfyvwfprzqznmhbun.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: Reed-Doc
       - key: SENDGRID_API_KEY
         sync: false
       - key: MAIL_DEFAULT_SENDER
-        value: commissionsociale.reed@gmail.com
+        sync: false
       - key: ADMIN_USERNAME
-        value: admin
+        sync: false
       - key: ADMIN_PASSWORD
         generateValue: true
-    disk:
-      name: uploads
-      mountPath: /app/static/uploads  
-      sizeGB: 1
+      - key: FORCE_HTTPS
+        value: "true"

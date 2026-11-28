@@ -529,3 +529,53 @@ body {
         color: #fbbf24;
     }
 }
+
+/* Accueil REED : direction visuelle bleu nuit et or. */
+.reed-home-hero {
+    max-width: 1320px;
+    margin: 2rem auto 0;
+    overflow: hidden;
+    border-radius: 22px;
+    background: #081b36;
+    color: #fff;
+    box-shadow: 0 20px 48px rgba(8, 27, 54, .16);
+}
+
+.reed-home-hero .container { padding: 0; }
+.reed-home-hero .row { min-height: 490px; margin: 0; }
+.reed-home-hero [class*="col-lg-6"] { padding: clamp(2.5rem, 5vw, 4.5rem); }
+.reed-home-hero h1 { color: #fff; font-size: clamp(2.55rem, 4.8vw, 4.35rem); line-height: 1.07; letter-spacing: -.055em; }
+.reed-home-hero h1 em { color: #d4af37; font-style: normal; }
+.reed-home-hero .lead { max-width: 550px; color: #d8e6f5; font-size: 1.05rem; line-height: 1.8; }
+.reed-home-kicker { display: inline-flex; align-items: center; gap: .5rem; margin-bottom: 1.25rem; padding: .42rem .8rem; border: 1px solid rgba(212,175,55,.5); border-radius: 50px; color: #d4af37; font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.reed-home-kicker i { font-size: .45rem; }
+.reed-home-actions .btn { border-radius: 10px; padding: .8rem 1.1rem; font-size: .84rem; font-weight: 750; }
+.reed-home-actions .btn-primary { background: #d4af37; border-color: #d4af37; color: #081b36; }
+.reed-home-actions .btn-warning { border-color: rgba(255,255,255,.5); background: transparent; color: #fff; }
+.reed-home-actions .btn-success { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.22); }
+.reed-home-actions .btn-outline-light { display: none; }
+.reed-home-hero .hero-image { height: 100%; min-height: 490px; margin: -4.5rem; position: relative; overflow: hidden; }
+.reed-home-hero .hero-image::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #081b36 0%, rgba(8,27,54,.12) 43%, transparent 72%); }
+.reed-home-hero .hero-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 0 !important; box-shadow: none !important; }
+
+#about .section-title { color: #081b36; font-size: clamp(1.9rem, 3vw, 2.55rem); letter-spacing: -.045em; }
+#about .feature-card { padding: 1.6rem; border: 1px solid #d4e4f4; border-radius: 16px; background: #fff; box-shadow: 0 6px 22px rgba(8,27,54,.05); transition: transform .2s, box-shadow .2s; }
+#about .feature-card:hover { transform: translateY(-5px); box-shadow: 0 16px 30px rgba(8,27,54,.12); }
+#about .feature-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #e6f2ff; color: #081b36; }
+
+@media (max-width: 991px) {
+    .reed-home-hero { margin: 0; border-radius: 0; }
+    .reed-home-hero .row { min-height: auto; }
+    .reed-home-hero .hero-image { min-height: 300px; margin: -2.5rem; }
+}
+
+@media (max-width: 575px) {
+    .reed-home-hero [class*="col-lg-6"] { padding: 2.5rem 1.5rem; }
+    .reed-home-hero .hero-image { margin: -1.5rem; min-height: 240px; }
+    .reed-home-actions .btn { width: 100%; }
+}
+
+/* La liste publique des admis ne doit pas afficher de donnees personnelles. */
+#admisTable th:nth-child(3), #admisTable td:nth-child(3),
+#admisTable th:nth-child(4), #admisTable td:nth-child(4),
+#admisTable th:nth-child(5), #admisTable td:nth-child(5) { display: none; }

@@ -2,6 +2,18 @@
 .env
 .env.local
 *.env
+.env.*
+!.env.example
+!.env.docker.example
+
+# Cloud credentials and local authentication tokens
+token.json
+credentials.json
+client_secret*.json
+service-account*.json
+*.pem
+*.key
+*.p12
 
 # Python
 __pycache__/
@@ -24,6 +36,9 @@ instance/
 static/uploads/*
 !static/uploads/.gitkeep
 
+# Student records are private and must never be versioned.
+static/data/admis.json
+
 # IDE
 .vscode/
 .idea/
@@ -37,3 +52,12 @@ Thumbs.db
 # Logs
 *.log
 logs/
+
+# Test and build output
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+dist/
+build/
+*.egg-info/

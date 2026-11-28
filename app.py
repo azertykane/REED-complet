@@ -1,7 +1,12 @@
 import os
 import time
 import threading
+import hmac
+from collections import defaultdict
 from flask import Flask, render_template, request, redirect, url_for, flash, send_file, jsonify, session, send_from_directory
+from flask_wtf.csrf import CSRFProtect, CSRFError
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 from datetime import datetime
 import io
@@ -17,6 +22,45 @@ from database import db, StudentRequest, ApplicationStatus
 
 app = Flask(__name__)
 app.config.from_object(Config)
+if not app.config['SECRET_KEY']:
+    raise RuntimeError('SECRET_KEY doit etre configure avant le demarrage de l application.')
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+csrf = CSRFProtect(app)
+_login_attempts = defaultdict(list)
+_login_attempts_lock = threading.Lock()
+
+UPLOAD_MIME_TYPES = {
+    'pdf': 'application/pdf',
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'mp4': 'video/mp4',
+    'mov': 'video/quicktime',
+    'webm': 'video/webm',
+}
+
+@app.before_request
+def enforce_https():
+    if app.config['FORCE_HTTPS'] and not request.is_secure:
+        return redirect(request.url.replace('http://', 'https://', 1), code=308)
+
+@app.after_request
+def set_security_headers(response):
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
+        "font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; "
+        "img-src 'self' data: https:; connect-src 'self'"
+    )
+    if request.is_secure:
+        response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+    return response
 
 # Initialize database
 db.init_app(app)
@@ -49,6 +93,22 @@ def ensure_database_columns():
                 if 'request_type' not in columns:
                     conn.execute(text('ALTER TABLE student_request ADD COLUMN request_type VARCHAR(20) DEFAULT "logement"'))
                     print("✓ Colonne request_type ajoutée")
+
+                if 'nouveau_bachelier' not in columns:
+                    conn.execute(text('ALTER TABLE student_request ADD COLUMN nouveau_bachelier BOOLEAN'))
+                    print("✓ Colonne nouveau_bachelier ajoutée")
+
+                if 'niveau_etude' not in columns:
+                    conn.execute(text('ALTER TABLE student_request ADD COLUMN niveau_etude VARCHAR(10)'))
+                    print("✓ Colonne niveau_etude ajoutée")
+
+                if 'appartement' not in columns:
+                    conn.execute(text('ALTER TABLE student_request ADD COLUMN appartement VARCHAR(100)'))
+                    print("✓ Colonne appartement ajoutée")
+
+                if 'chambre' not in columns:
+                    conn.execute(text('ALTER TABLE student_request ADD COLUMN chambre VARCHAR(100)'))
+                    print("✓ Colonne chambre ajoutée")
                 
                 conn.commit()
     except Exception as e:
@@ -66,6 +126,98 @@ os.makedirs('instance', exist_ok=True)
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in app.config['ALLOWED_EXTENSIONS']
 
+def allowed_upload(file):
+    """Validate extension and file signature before storing an attachment."""
+    if not file or not file.filename or not allowed_file(file.filename):
+        return False
+
+    extension = file.filename.rsplit('.', 1)[1].lower()
+    try:
+        file.stream.seek(0)
+        header = file.stream.read(32)
+        file.stream.seek(0)
+        if extension == 'pdf':
+            return header.startswith(b'%PDF-')
+        if extension == 'png':
+            return header.startswith(b'\x89PNG\r\n\x1a\n')
+        if extension in {'jpg', 'jpeg'}:
+            return header.startswith(b'\xff\xd8\xff')
+        if extension in {'mp4', 'mov'}:
+            return len(header) >= 12 and header[4:8] == b'ftyp'
+        if extension == 'webm':
+            return header.startswith(b'\x1a\x45\xdf\xa3')
+    finally:
+        file.stream.seek(0)
+    return False
+
+def client_ip():
+    return request.remote_addr or 'unknown'
+
+def login_is_rate_limited(ip_address):
+    now = time.time()
+    with _login_attempts_lock:
+        attempts = [value for value in _login_attempts[ip_address] if now - value < 900]
+        _login_attempts[ip_address] = attempts
+        return len(attempts) >= 5
+
+def record_failed_login(ip_address):
+    with _login_attempts_lock:
+        _login_attempts[ip_address].append(time.time())
+
+def clear_failed_logins(ip_address):
+    with _login_attempts_lock:
+        _login_attempts.pop(ip_address, None)
+
+def get_storage_bucket():
+    """Return the configured private Supabase bucket for attachments."""
+    if not app.config['USE_SUPABASE_STORAGE']:
+        return None
+
+    try:
+        from supabase import create_client
+        client = create_client(
+            app.config['SUPABASE_URL'],
+            app.config['SUPABASE_SERVICE_ROLE_KEY']
+        )
+        return client.storage.from_(app.config['SUPABASE_STORAGE_BUCKET'])
+    except ImportError as error:
+        raise RuntimeError('The Python supabase package is required for remote storage.') from error
+
+def save_uploaded_file(file, filename):
+    """Store an attachment in REED-doc, or locally during development."""
+    bucket = get_storage_bucket()
+    if bucket:
+        object_path = f'requests/{filename}'
+        bucket.upload(
+            path=object_path,
+            file=file.stream,
+            file_options={
+                'content-type': UPLOAD_MIME_TYPES[filename.rsplit('.', 1)[1].lower()],
+                'upsert': 'false'
+            }
+        )
+        return object_path
+
+    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+    file.save(filepath)
+    return filename
+
+def delete_uploaded_files(filenames):
+    """Delete attachments from REED-doc, or from the local development fallback."""
+    valid_filenames = [filename for filename in filenames if filename]
+    if not valid_filenames:
+        return
+
+    bucket = get_storage_bucket()
+    if bucket:
+        bucket.remove(valid_filenames)
+        return
+
+    for filename in valid_filenames:
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        if os.path.exists(filepath):
+            os.remove(filepath)
+
 def init_database():
     """Initialiser la base de données"""
     with app.app_context():
@@ -75,7 +227,6 @@ def init_database():
         except Exception as e:
             print(f"✗ Erreur création base de données: {str(e)}")
             try:
-                db.drop_all()
                 db.create_all()
                 print("✓ Base de données recréée")
             except Exception as e2:
@@ -170,6 +321,8 @@ def formulaire():
             adresse = request.form.get('adresse', '').strip()
             telephone = request.form.get('telephone', '').strip()
             email = request.form.get('email', '').strip().lower()
+            nouveau_bachelier_value = request.form.get('nouveau_bachelier', '')
+            niveau_etude = request.form.get('niveau_etude', '').strip()
             
             # Ne plus utiliser region_universitaire - utiliser etablissement à la place
             etablissement = request.form.get('region_universitaire', 'Dakar').strip()
@@ -177,6 +330,19 @@ def formulaire():
             if not all([nom, prenom, adresse, telephone, email, etablissement]):
                 flash('Tous les champs sont obligatoires', 'error')
                 return redirect(url_for('formulaire'))
+
+            if nouveau_bachelier_value not in ('oui', 'non'):
+                flash('Veuillez indiquer si vous etes nouveau bachelier.', 'error')
+                return redirect(url_for('formulaire'))
+
+            nouveau_bachelier = nouveau_bachelier_value == 'oui'
+            niveaux_etude_valides = {'L1', 'L2', 'L3', 'M1', 'M2'}
+            if not nouveau_bachelier and niveau_etude not in niveaux_etude_valides:
+                flash("Veuillez selectionner votre niveau d'etude.", 'error')
+                return redirect(url_for('formulaire'))
+
+            if nouveau_bachelier:
+                niveau_etude = None
             
             if '@' not in email or '.' not in email:
                 flash('Format d\'email invalide', 'error')
@@ -194,6 +360,8 @@ def formulaire():
                 telephone=telephone,
                 email=email,
                 etablissement=etablissement,  # Utiliser etablissement au lieu de region_universitaire
+                nouveau_bachelier=nouveau_bachelier,
+                niveau_etude=niveau_etude,
                 request_type='logement',
                 status='pending'
             )
@@ -214,7 +382,7 @@ def formulaire():
                     flash(f'Le fichier {field.replace("_", " ")} est requis', 'error')
                     return redirect(url_for('formulaire'))
                 
-                if not allowed_file(file.filename):
+                if not allowed_upload(file):
                     flash(f'Le fichier {field.replace("_", " ")} doit être au format PDF, PNG ou JPG', 'error')
                     return redirect(url_for('formulaire'))
             
@@ -224,12 +392,11 @@ def formulaire():
             # Sauvegarder les fichiers
             for field, file_key in files_required.items():
                 file = request.files.get(file_key)
-                if file and file.filename and allowed_file(file.filename):
+                if file and file.filename and allowed_upload(file):
                     ext = file.filename.rsplit('.', 1)[1].lower()
                     filename = secure_filename(f"{new_request.id}_{field}.{ext}")
-                    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-                    file.save(filepath)
-                    setattr(new_request, field, filename)
+                    stored_filename = save_uploaded_file(file, filename)
+                    setattr(new_request, field, stored_filename)
             
             db.session.commit()
             
@@ -286,18 +453,27 @@ La Commission Sociale REED
 @app.route('/admin/login', methods=['GET', 'POST'])
 def admin_login():
     if request.method == 'POST':
+        ip_address = client_ip()
+        if login_is_rate_limited(ip_address):
+            flash('Trop de tentatives. Veuillez reessayer dans 15 minutes.', 'error')
+            return render_template('admin_login.html'), 429
+
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '').strip()
         
         admin_username = app.config['ADMIN_USERNAME']
         admin_password = app.config['ADMIN_PASSWORD']
         
-        if username == admin_username and password == admin_password:
+        credentials_configured = bool(admin_username and admin_password)
+        if credentials_configured and hmac.compare_digest(username, admin_username) and hmac.compare_digest(password, admin_password):
+            session.clear()
             session['admin_logged_in'] = True
             session.permanent = True
+            clear_failed_logins(ip_address)
             flash('Connexion réussie!', 'success')
             return redirect(url_for('admin_dashboard'))
         else:
+            record_failed_login(ip_address)
             flash('Identifiants incorrects', 'error')
     
     return render_template('admin_login.html')
@@ -370,8 +546,28 @@ def view_request(request_id):
 
 @app.route('/uploads/<path:filename>')
 def serve_uploaded_file(filename):
+    if not session.get('admin_logged_in'):
+        return "Non autorise", 403
+
+    if app.config['USE_SUPABASE_STORAGE']:
+        if not filename.startswith('requests/') or '..' in filename.split('/'):
+            return "Fichier non trouve", 404
+    elif filename != secure_filename(filename):
+        return "Fichier non trouve", 404
+
     """Servir les fichiers uploadés depuis le dossier d'uploads"""
     try:
+        bucket = get_storage_bucket()
+        if bucket:
+            signed_url = bucket.create_signed_url(filename, 60)
+            if isinstance(signed_url, dict):
+                url = signed_url.get('signedURL') or signed_url.get('signedUrl')
+            else:
+                url = getattr(signed_url, 'signed_url', None)
+            if not url:
+                return "Fichier non trouve", 404
+            return redirect(url)
+
         upload_folder = app.config['UPLOAD_FOLDER']
         file_path = os.path.join(upload_folder, filename)
         
@@ -385,6 +581,16 @@ def serve_uploaded_file(filename):
 
 @app.route('/check-uploads')
 def check_uploads():
+    if not session.get('admin_logged_in'):
+        return jsonify({'error': 'Non autorise'}), 403
+
+    if app.config['USE_SUPABASE_STORAGE']:
+        return jsonify({
+            'storage': 'supabase',
+            'bucket': app.config['SUPABASE_STORAGE_BUCKET'],
+            'message': 'Private files are served with signed URLs.'
+        })
+
     """Vérifier les fichiers dans le dossier uploads"""
     upload_folder = app.config['UPLOAD_FOLDER']
     files = []
@@ -396,7 +602,6 @@ def check_uploads():
                 files.append({
                     'name': f,
                     'size': os.path.getsize(filepath),
-                    'path': filepath,
                     'url': f'/uploads/{f}'
                 })
     
@@ -414,13 +619,15 @@ def update_status(request_id):
     
     try:
         student_request = StudentRequest.query.get_or_404(request_id)
-        data = request.get_json()
+        data = request.get_json(silent=True)
         
         if not data:
             return jsonify({'error': 'Données JSON requises'}), 400
         
         status = data.get('status')
         notes = data.get('notes', '')
+        if not isinstance(notes, str) or len(notes) > 2000:
+            return jsonify({'error': 'Notes invalides'}), 400
         
         if status in ['pending', 'approved', 'rejected']:
             old_status = student_request.status
@@ -436,9 +643,40 @@ def update_status(request_id):
         else:
             return jsonify({'error': 'Statut invalide'}), 400
     
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Erreur interne du serveur'}), 500
+
+@app.route('/admin/logement-allocation/<int:request_id>', methods=['POST'])
+def update_logement_allocation(request_id):
+    """Attribue un appartement et une chambre à une demande logement approuvée."""
+    if not session.get('admin_logged_in'):
+        flash('Veuillez vous connecter', 'error')
+        return redirect(url_for('admin_login'))
+
+    student_request = StudentRequest.query.get_or_404(request_id)
+    if student_request.request_type != 'logement':
+        flash('Cette attribution concerne uniquement une demande de logement.', 'error')
+        return redirect(url_for('view_request', request_id=request_id))
+    if student_request.status != 'approved':
+        flash('La demande doit être approuvée avant l’attribution du logement.', 'error')
+        return redirect(url_for('view_request', request_id=request_id))
+
+    appartement = request.form.get('appartement', '').strip()
+    chambre = request.form.get('chambre', '').strip()
+    if len(appartement) > 100 or len(chambre) > 100:
+        flash('Appartement ou chambre invalide.', 'error')
+        return redirect(url_for('view_request', request_id=request_id))
+
+    try:
+        student_request.appartement = appartement or None
+        student_request.chambre = chambre or None
+        db.session.commit()
+        flash('Attribution du logement enregistrée.', 'success')
+    except Exception:
+        db.session.rollback()
+        flash('Impossible d’enregistrer l’attribution.', 'error')
+    return redirect(url_for('view_request', request_id=request_id))
 
 def send_status_email(student, status, notes):
     """Envoyer un email à l'étudiant concernant le statut de sa demande"""
@@ -498,7 +736,7 @@ def send_email():
         return jsonify({'error': 'Non autorisé'}), 401
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         
         if not data:
             return jsonify({'error': 'Données JSON requises'}), 400
@@ -509,7 +747,7 @@ def send_email():
         custom_emails = data.get('custom_emails', [])
         selected_ids = data.get('selected_ids', [])
         
-        if not subject or not message:
+        if not subject or not message or len(subject) > 160 or len(message) > 5000:
             return jsonify({'error': 'Sujet et message sont requis'}), 400
         
         emails_list = []
@@ -686,8 +924,11 @@ def download_report():
         flash(f'Erreur lors de la génération du rapport: {str(e)}', 'error')
         return redirect(url_for('admin_dashboard'))
 
-@app.route('/test-sendgrid')
+@app.route('/test-sendgrid', methods=['POST'])
 def test_sendgrid():
+    if not session.get('admin_logged_in'):
+        return "Non autorise", 403
+
     """Route pour tester SendGrid"""
     try:
         test_email = "commissionsociale.reed@gmail.com"
@@ -760,7 +1001,7 @@ def api_students():
             })
         return jsonify(students_data)
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Erreur interne du serveur'}), 500
 
 @app.route('/admin/api/stats')
 def api_stats():
@@ -776,7 +1017,7 @@ def api_stats():
         }
         return jsonify(stats)
     except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Erreur interne du serveur'}), 500
 
 @app.route('/admin/delete_request/<int:request_id>', methods=['POST'])
 def delete_request(request_id):
@@ -794,6 +1035,7 @@ def delete_request(request_id):
             student_request.carte_membre_reed,
             student_request.copie_cni
         ]
+        delete_uploaded_files(files_to_delete)
         
         for filename in files_to_delete:
             if filename:
@@ -815,7 +1057,7 @@ def delete_request(request_id):
         
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Erreur interne du serveur'}), 500
 
 @app.route('/admin/delete_requests', methods=['POST'])
 def delete_requests():
@@ -824,14 +1066,15 @@ def delete_requests():
         return jsonify({'error': 'Non autorisé'}), 401
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         
         if not data:
             return jsonify({'error': 'Données JSON requises'}), 400
         
         request_ids = data.get('request_ids', [])
         
-        if not request_ids:
+        if (not isinstance(request_ids, list) or not request_ids or len(request_ids) > 100
+                or any(not isinstance(request_id, int) for request_id in request_ids)):
             return jsonify({'error': 'Aucune demande sélectionnée'}), 400
         
         deleted_count = 0
@@ -848,6 +1091,7 @@ def delete_requests():
                         student_request.carte_membre_reed,
                         student_request.copie_cni
                     ]
+                    delete_uploaded_files(files_to_delete)
                     
                     for filename in files_to_delete:
                         if filename:
@@ -873,7 +1117,7 @@ def delete_requests():
         
     except Exception as e:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Erreur interne du serveur'}), 500
 
 @app.route('/admin/delete_all_requests', methods=['POST'])
 def delete_all_requests():
@@ -882,7 +1126,7 @@ def delete_all_requests():
         return jsonify({'error': 'Non autorisé'}), 401
     
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         if not data or not data.get('confirm'):
             return jsonify({'error': 'Confirmation requise'}), 400
         
@@ -898,6 +1142,7 @@ def delete_all_requests():
                     student_request.carte_membre_reed,
                     student_request.copie_cni
                 ]
+                delete_uploaded_files(files_to_delete)
                 
                 for filename in files_to_delete:
                     if filename:
@@ -919,19 +1164,21 @@ def delete_all_requests():
             'deleted_count': deleted_count
         })
         
-    except Exception as e:
+    except Exception:
         db.session.rollback()
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': 'Erreur interne du serveur'}), 500
 
 @app.route('/debug')
 def debug():
+    if not session.get('admin_logged_in'):
+        return jsonify({'error': 'Non autorise'}), 403
+
     """Route de débogage"""
     info = {
         'database_configured': 'OK' if db else 'ERROR',
         'upload_folder_exists': os.path.exists(app.config['UPLOAD_FOLDER']),
         'sendgrid_key_set': 'YES' if app.config['SENDGRID_API_KEY'] else 'NO',
-        'sender_email': app.config['MAIL_DEFAULT_SENDER'],
-        'database_url': app.config['SQLALCHEMY_DATABASE_URI'][:50] + '...' if len(app.config['SQLALCHEMY_DATABASE_URI']) > 50 else app.config['SQLALCHEMY_DATABASE_URI']
+        'storage_backend': 'supabase' if app.config['USE_SUPABASE_STORAGE'] else 'local'
     }
     return jsonify(info)
 
@@ -968,17 +1215,14 @@ def health():
 
 @app.route('/admis')
 def admis():
-    """Affiche la liste des admis à partir du fichier JSON"""
-    json_path = os.path.join(app.root_path, 'static', 'data', 'admis.json')
     try:
-        with open(json_path, 'r', encoding='utf-8') as f:
-            admis_list = json.load(f)
-        admis_list.sort(key=lambda x: x['nom'])
+        admis_list = (StudentRequest.query
+                      .filter_by(request_type='logement', status='approved')
+                      .order_by(StudentRequest.nom.asc(), StudentRequest.prenom.asc())
+                      .all())
         return render_template('admis.html', admis=admis_list)
-    except FileNotFoundError:
-        return "Fichier des admis introuvable. Veuillez contacter l'administrateur.", 404
-    except Exception as e:
-        return f"Erreur lors du chargement des données : {str(e)}", 500
+    except Exception:
+        return render_template('admis.html', admis=[])
 
 @app.route('/bourse_info')
 def bourse_info_page():
@@ -1069,7 +1313,7 @@ def formulaire_bourse():
                     flash(f'Le fichier {field.replace("_", " ")} est requis', 'error')
                     return redirect(url_for('formulaire_bourse'))
                 
-                if not allowed_file(file.filename):
+                if not allowed_upload(file):
                     flash(f'Le fichier {field.replace("_", " ")} doit être au format PDF, PNG ou JPG', 'error')
                     return redirect(url_for('formulaire_bourse'))
             
@@ -1078,12 +1322,11 @@ def formulaire_bourse():
             
             for field, file_key in files_required.items():
                 file = request.files.get(file_key)
-                if file and file.filename and allowed_file(file.filename):
+                if file and file.filename and allowed_upload(file):
                     ext = file.filename.rsplit('.', 1)[1].lower()
                     filename = secure_filename(f"{new_request.id}_{field}.{ext}")
-                    filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-                    file.save(filepath)
-                    setattr(new_request, field, filename)
+                    stored_filename = save_uploaded_file(file, filename)
+                    setattr(new_request, field, stored_filename)
             
             db.session.commit()
             
@@ -1710,6 +1953,18 @@ def debug_requests():
     
     return jsonify(result)
 # Gestion des erreurs
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    if request.is_json:
+        return jsonify({'error': 'Jeton de securite invalide ou expire.'}), 400
+    flash('Votre session de formulaire a expire. Veuillez reessayer.', 'error')
+    return redirect(request.referrer or url_for('index'))
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_file_too_large(error):
+    flash('Le fichier depasse la taille maximale autorisee de 50 Mo.', 'error')
+    return redirect(request.referrer or url_for('index')), 413
+
 @app.errorhandler(404)
 def page_not_found(e):
     return render_template('404.html'), 404
