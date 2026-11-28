@@ -21,7 +21,7 @@
     }
 
     .reed-admin-page { background: #e6f2ff; color: #102744; }
-    .reed-admin-shell { min-height: 100vh; display: flex; }
+    .reed-admin-shell { min-height: 100vh; width: 100%; display: grid; grid-template-columns: 258px minmax(0, 1fr); overflow: hidden; }
     .reed-admin-sidebar { width: 258px; flex: 0 0 258px; min-height: 100vh; padding: 25px 17px; background: #081b36; color: #e8f0f8; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
     .reed-admin-brand { display: flex; align-items: center; gap: 11px; padding: 0 10px 24px; border-bottom: 1px solid rgba(255,255,255,.13); color: #fff; font-size: 17px; font-weight: 800; line-height: 1.15; }
     .reed-admin-brand img { width: 46px; height: 46px; object-fit: contain; border-radius: 50%; }
@@ -34,7 +34,7 @@
     .reed-admin-link.active { background: #d4af37; color: #081b36; font-weight: 800; }
     .reed-admin-link.active i { color: #081b36; }
     .reed-admin-back { margin-top: auto; border-top: 1px solid rgba(255,255,255,.12); border-radius: 0; padding-top: 22px; color: #b9cbe0; }
-    .reed-admin-content { max-width: none; padding: 36px clamp(18px,3vw,46px) !important; }
+    .reed-admin-content { width: auto; min-width: 0; max-width: none; margin: 0; padding: 36px clamp(18px,3vw,46px) !important; }
     .reed-admin-content > .d-flex:first-child { padding-bottom: 24px; border-bottom: 1px solid #dbe6f2; }
     .reed-admin-content h1 { color: #081b36 !important; letter-spacing: -.04em; }
     .reed-admin-content .btn-primary { background: #081b36; }
@@ -44,9 +44,11 @@
     .reed-admin-content .nav-tabs-custom .nav-link.active { color: #081b36; }
     .reed-admin-content .data-table thead th { background: #eef5fc; color: #526b84; }
     .reed-admin-content .stat-card::before { background: #d4af37; }
+    /* Les tableaux ont leurs propres pages, afin de garder ce tableau de bord lisible. */
+    #requestTabs, #requestTabs + .tab-content { display: none; }
 
     @media (max-width: 991px) {
-        .reed-admin-shell { display: block; }
+        .reed-admin-shell { display: block; overflow: visible; }
         .reed-admin-sidebar { width: 100%; min-height: auto; height: auto; position: static; padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
         .reed-admin-brand { grid-column: 1 / -1; padding-bottom: 14px; }
         .reed-admin-label { grid-column: 1 / -1; margin-top: 12px; }
@@ -228,10 +230,10 @@
             <span>REED Diamniadio<small>Espace d'administration</small></span>
         </a>
         <span class="reed-admin-label">ESPACE DE GESTION</span>
-        <a class="reed-admin-link active" href="#overview"><i class="fas fa-chart-pie"></i>Tableau de bord</a>
-        <a class="reed-admin-link" href="#all"><i class="fas fa-folder-open"></i>Toutes les demandes</a>
-        <a class="reed-admin-link" href="#logement"><i class="fas fa-home"></i>Logements</a>
-        <a class="reed-admin-link" href="#bourse"><i class="fas fa-graduation-cap"></i>Bourses</a>
+        <a class="reed-admin-link active" href="{{ url_for('admin_dashboard') }}"><i class="fas fa-chart-pie"></i>Tableau de bord</a>
+        <a class="reed-admin-link" href="{{ url_for('admin_requests') }}"><i class="fas fa-folder-open"></i>Toutes les demandes</a>
+        <a class="reed-admin-link" href="{{ url_for('admin_logement_requests') }}"><i class="fas fa-home"></i>Logements</a>
+        <a class="reed-admin-link" href="{{ url_for('admin_bourse_requests') }}"><i class="fas fa-graduation-cap"></i>Bourses</a>
         <span class="reed-admin-label reed-admin-label-spaced">CONFIGURATION</span>
         <a class="reed-admin-link" href="{{ url_for('admin_application_status') }}"><i class="fas fa-sliders-h"></i>Ouvertures / fermetures</a>
         <a class="reed-admin-link" href="{{ url_for('download_report') }}"><i class="fas fa-file-pdf"></i>Rapports et exports</a>
@@ -287,8 +289,7 @@
             </div>
         </div>
     </div>
-</div>
-</div>
+ </div>
     <!-- Cartes statistiques -->
     <div class="row g-4 mb-4">
         <div class="col-xl-3 col-md-6">
@@ -338,7 +339,7 @@
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <span class="text-muted small text-uppercase fw-semibold">Total</span>
-                        <h2 class="mt-2 mb-0 fw-bold" style="color: var(--primary-blue);">{{ requests|length }}</h2>
+                        <h2 class="mt-2 mb-0 fw-bold" style="color: var(--primary-blue);">{{ total_count }}</h2>
                         <small class="text-muted">Toutes demandes confondues</small>
                     </div>
                     <div class="stat-icon bg-primary bg-opacity-10">
@@ -403,6 +404,7 @@
         </div>
     </div>
 
+    {% if show_request_tables %}
     <!-- Onglets de navigation -->
     <ul class="nav nav-tabs-custom mb-3" id="requestTabs" role="tablist">
         <li class="nav-item">
@@ -588,6 +590,7 @@
     </div>
 </div>
 
+    {% endif %}
 <!-- Modal Email -->
 <div class="modal fade" id="emailModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">

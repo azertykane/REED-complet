@@ -469,7 +469,7 @@ def admin_dashboard():
         return redirect(url_for('admin_login'))
     
     try:
-        requests = StudentRequest.query.order_by(StudentRequest.date_submitted.desc()).all()
+        total_count = StudentRequest.query.count()
         pending_count = StudentRequest.query.filter_by(status='pending').count()
         approved_count = StudentRequest.query.filter_by(status='approved').count()
         rejected_count = StudentRequest.query.filter_by(status='rejected').count()
@@ -490,7 +490,9 @@ def admin_dashboard():
                 regions_stats[req.region_universitaire] = regions_stats.get(req.region_universitaire, 0) + 1
         
         return render_template('admin_dashboard.html', 
-                             requests=requests,
+                             requests=[],
+                             total_count=total_count,
+                             show_request_tables=False,
                              pending_count=pending_count,
                              approved_count=approved_count,
                              rejected_count=rejected_count,
@@ -507,6 +509,8 @@ def admin_dashboard():
         flash('Erreur de chargement du tableau de bord', 'error')
         return render_template('admin_dashboard.html', 
                              requests=[],
+                             total_count=0,
+                             show_request_tables=False,
                              pending_count=0,
                              approved_count=0,
                              rejected_count=0,
@@ -515,6 +519,42 @@ def admin_dashboard():
                              bourse_count=0,
                              bourse_etudiant_count=0,
                              bourse_eleve_count=0)
+
+def render_admin_requests(request_type=None):
+    """Affiche une liste dédiée de demandes pour éviter un tableau de bord surchargé."""
+    if not session.get('admin_logged_in'):
+        flash('Veuillez vous connecter', 'error')
+        return redirect(url_for('admin_login'))
+
+    query = StudentRequest.query
+    if request_type:
+        query = query.filter_by(request_type=request_type)
+    requests_list = query.order_by(StudentRequest.date_submitted.desc()).all()
+    labels = {
+        None: ('Toutes les demandes', 'Consultez et traitez l’ensemble des dossiers.'),
+        'logement': ('Demandes de logement', 'Dossiers de logement à examiner et à attribuer.'),
+        'bourse': ('Demandes de bourse', 'Dossiers de bourse à examiner.'),
+    }
+    page_title, page_description = labels[request_type]
+    return render_template(
+        'admin_requests.html',
+        requests=requests_list,
+        request_type=request_type,
+        page_title=page_title,
+        page_description=page_description,
+    )
+
+@app.route('/admin/demandes')
+def admin_requests():
+    return render_admin_requests()
+
+@app.route('/admin/logements')
+def admin_logement_requests():
+    return render_admin_requests('logement')
+
+@app.route('/admin/bourses')
+def admin_bourse_requests():
+    return render_admin_requests('bourse')
 
 @app.route('/admin/view/<int:request_id>')
 def view_request(request_id):
