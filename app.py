@@ -72,43 +72,27 @@ def ensure_database_columns():
         
         if 'student_request' in inspector.get_table_names():
             columns = [col['name'] for col in inspector.get_columns('student_request')]
+            is_postgres = db.engine.dialect.name == 'postgresql'
             
             with db.engine.connect() as conn:
-                if 'region_universitaire' not in columns:
-                    conn.execute(text("ALTER TABLE student_request ADD COLUMN region_universitaire VARCHAR(100) DEFAULT 'Dakar'"))
-                    print("✓ Colonne region_universitaire ajoutée")
-                
-                if 'categorie' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN categorie VARCHAR(20) DEFAULT "etudiant"'))
-                    print("✓ Colonne categorie ajoutée")
-                
-                if 'etablissement' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN etablissement VARCHAR(200) DEFAULT ""'))
-                    print("✓ Colonne etablissement ajoutée")
-                
-                if 'bulletin_s2' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN bulletin_s2 VARCHAR(300)'))
-                    print("✓ Colonne bulletin_s2 ajoutée")
-                
-                if 'request_type' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN request_type VARCHAR(20) DEFAULT "logement"'))
-                    print("✓ Colonne request_type ajoutée")
+                def add_column(name, definition):
+                    if name in columns:
+                        return
+                    clause = ' IF NOT EXISTS' if is_postgres else ''
+                    conn.execute(text(
+                        f'ALTER TABLE student_request ADD COLUMN{clause} {name} {definition}'
+                    ))
+                    print(f"✓ Colonne {name} ajoutée")
 
-                if 'nouveau_bachelier' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN nouveau_bachelier BOOLEAN'))
-                    print("✓ Colonne nouveau_bachelier ajoutée")
-
-                if 'niveau_etude' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN niveau_etude VARCHAR(10)'))
-                    print("✓ Colonne niveau_etude ajoutée")
-
-                if 'appartement' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN appartement VARCHAR(100)'))
-                    print("✓ Colonne appartement ajoutée")
-
-                if 'chambre' not in columns:
-                    conn.execute(text('ALTER TABLE student_request ADD COLUMN chambre VARCHAR(100)'))
-                    print("✓ Colonne chambre ajoutée")
+                add_column('region_universitaire', "VARCHAR(100) DEFAULT 'Dakar'")
+                add_column('categorie', "VARCHAR(20) DEFAULT 'etudiant'")
+                add_column('etablissement', "VARCHAR(200) DEFAULT ''")
+                add_column('bulletin_s2', 'VARCHAR(300)')
+                add_column('request_type', "VARCHAR(20) DEFAULT 'logement'")
+                add_column('nouveau_bachelier', 'BOOLEAN')
+                add_column('niveau_etude', 'VARCHAR(10)')
+                add_column('appartement', 'VARCHAR(100)')
+                add_column('chambre', 'VARCHAR(100)')
                 
                 conn.commit()
     except Exception as e:
