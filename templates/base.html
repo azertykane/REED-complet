@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Rassemblement des Élèves et Étudiants De Diamniadio{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/reed-logo.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/reed-logo.png') }}">
     <!-- Google Fonts pour une meilleure lisibilité -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,7 +29,7 @@
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary-blue">
         <div class="container">
             <div class="d-flex align-items-center">
-                <img src="{{ url_for('static', filename='logo.png')}}" alt="REED" width="40" height="40" class="rounded-circle shadow me-2 border border-2 border-white">
+                <img src="{{ url_for('static', filename='images/reed-logo.png')}}" alt="Logo officiel du REED" width="40" height="40" class="rounded-circle shadow me-2 border border-2 border-white">
                 <a class="navbar-brand fw-bold text-white" href="{{ url_for('index') }}">
                     <span class="d-none d-md-inline">Rassemblement des Élèves et Étudiants De Diamniadio</span>
                     <span class="d-md-none">REED Diamniadio</span>
@@ -72,7 +74,7 @@
     </nav>
     <header class="site-header reed-reference-header">
         <a class="brand" href="{{ url_for('index') }}" aria-label="REED Diamniadio, accueil">
-            <img src="{{ url_for('static', filename='logo.png') }}" alt="Logo du REED">
+            <img src="{{ url_for('static', filename='images/reed-logo.png') }}" alt="Logo officiel du REED">
             <span>REED Diamniadio<small>Rassemblement des Élèves et Étudiants de Diamniadio</small></span>
         </a>
         <button class="menu" id="site-menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="main-nav"><i class="fas fa-bars"></i></button>
@@ -135,7 +137,7 @@ Tél : PCS-E +221 77 396 10 04                    </small>
     </footer>
     <footer id="contact" class="site-footer reed-reference-footer">
         <div class="footer-main">
-            <div class="footer-brand"><a class="brand" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt=""><span>REED Diamniadio<small>Unis pour l'avenir des élèves et étudiants de Diamniadio.</small></span></a><p class="footer-motto">Solidarité · Engagement · Réussite</p></div>
+            <div class="footer-brand"><a class="brand" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='images/reed-logo.png') }}" alt="Logo officiel du REED"><span>REED Diamniadio<small>Unis pour l'avenir des élèves et étudiants de Diamniadio.</small></span></a><p class="footer-motto">Solidarité · Engagement · Réussite</p></div>
             <div class="footer-col"><strong>Navigation</strong><a href="{{ url_for('index') }}">Accueil</a><a href="{{ url_for('index') }}#services">Démarches</a><a href="{{ url_for('index') }}#about">À propos</a><a href="{{ url_for('histoire_reed') }}">Histoire</a><a href="{{ url_for('admin_login') }}">Administration</a></div>
             <div class="footer-col footer-contact"><strong>Nous contacter</strong><span>Diamniadio, Sénégal</span><a href="mailto:reeddiamniadio@gmail.com">reeddiamniadio@gmail.com</a><a href="mailto:commissionsociale.reed@gmail.com">commissionsociale.reed@gmail.com</a><a href="tel:+221781428319">SG : +221 78 142 83 19</a><a href="tel:+221773961004">PCS-E : +221 77 396 10 04</a></div>
         </div>
