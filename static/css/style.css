@@ -575,7 +575,5 @@ body {
     .reed-home-actions .btn { width: 100%; }
 }
 
-/* La liste publique des admis ne doit pas afficher de donnees personnelles. */
-#admisTable th:nth-child(3), #admisTable td:nth-child(3),
-#admisTable th:nth-child(4), #admisTable td:nth-child(4),
-#admisTable th:nth-child(5), #admisTable td:nth-child(5) { display: none; }
+/* La liste publique des admis affiche uniquement les informations d'attribution
+   utiles : prénom, nom, appartement et chambre. */
