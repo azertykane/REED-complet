@@ -8,5 +8,59 @@
 <section id="about" class="section about-section"><div class="about-intro"><span class="eyebrow">NOTRE ENGAGEMENT</span><h2>Pourquoi rejoindre le <em>REED ?</em></h2><p>Une communauté au service des élèves et étudiants de Diamniadio. Rejoindre le REED, c’est intégrer une famille engagée pour l’entraide, la solidarité et l’amélioration des conditions de vie et d’étude.</p><a class="text-link" href="#contact">Entrer en contact <span>→</span></a></div><div class="values"><article class="value-card"><span class="value-icon"><i class="fas fa-calendar-alt"></i></span><h3>Activités éducatives et sociales</h3><p>Participez à des activités académiques, culturelles et sociales.</p></article><article class="value-card"><span class="value-icon"><i class="fas fa-handshake"></i></span><h3>Esprit de solidarité et réseau</h3><p>Profitez d’un cadre de fraternité favorisant l’entraide.</p></article><article class="value-card"><span class="value-icon"><i class="fas fa-house"></i></span><h3>Soutien au logement étudiant</h3><p>Bénéficiez d’un accompagnement pour l’accès au logement.</p></article><article class="value-card"><span class="value-icon"><i class="fas fa-users"></i></span><h3>Encadrement et orientation</h3><p>Recevez des conseils pour votre parcours scolaire et universitaire.</p></article></div></section>
 
 <section class="section practical-section"><div class="section-heading"><div><span class="eyebrow">BIEN PRÉPARER SON DOSSIER</span><h2>Comment faire une demande ?</h2><p>Suivez ces 3 étapes simples pour faire votre demande de logement.</p></div></div><div class="steps-panel"><div class="steps"><article><span>01</span><div><h3>Remplissez le formulaire</h3><p>Fournissez vos informations personnelles et documents requis.</p></div></article><article><span>02</span><div><h3>Téléchargez vos documents</h3><p>Importez les documents nécessaires depuis votre mobile ou ordinateur.</p></div></article><article><span>03</span><div><h3>Soumettez votre demande</h3><p>Notre équipe traitera votre demande après la clôture des dépôts.</p></div></article></div><div class="documents"><article class="document-card"><div class="doc-heading"><span><i class="fas fa-file-pdf"></i></span><div><h3>Documents requis</h3><small>Pièces à joindre au dossier logement</small></div></div><ul class="docs"><li>Certificat d'inscription ou carte étudiant</li><li>Certificat de résidence</li><li>Demande manuscrite</li><li>Carte membre REED</li></ul></article><article class="document-card"><div class="doc-heading"><span><i class="fas fa-lightbulb"></i></span><div><h3>Conseil pratique</h3><small>Pour une meilleure lisibilité</small></div></div><ul class="docs"><li>Scannez vos documents avant l'envoi</li><li>Vérifiez que les informations sont lisibles</li><li>Préparez toutes les pièces demandées</li></ul></article></div></div></section>
+<section class="heritage-teaser"><div class="heritage-copy"><span class="eyebrow">MÉMOIRE COLLECTIVE</span><h2>Un héritage qui inspire <em>demain.</em></h2><p>Découvrez les magistères, les présidents et les étapes qui ont façonné le REED.</p><a class="heritage-link" href="{{ url_for('histoire_reed') }}">Explorer l’histoire du REED</a></div><div class="heritage-images"><img src="{{ url_for('static', filename='images/presidents/11.jpeg') }}" alt="Présidence actuelle du REED" loading="lazy"><img src="{{ url_for('static', filename='images/25ans-logo.png') }}" alt="REED 25 ans" loading="lazy"></div></section>
+<aside id="reedy-widget" class="reedy-widget reedy-greeting" aria-label="Reedy, assistant REED"><button id="reedy-toggle" class="reedy-toggle" type="button" aria-expanded="false" aria-controls="reedy-chat"><span class="reedy-bubble">Bonjour ! Je suis Reedy.<small>Cliquez pour discuter</small></span><span class="reedy-figure" aria-hidden="true"><img class="reedy-pose pose-idle" src="{{ url_for('static', filename='images/reedy.gif') }}" alt=""><img class="reedy-pose pose-listening" src="{{ url_for('static', filename='images/reedy-listening.png') }}" alt=""><img class="reedy-pose pose-thinking" src="{{ url_for('static', filename='images/reedy-thinking.png') }}" alt=""><img class="reedy-pose pose-reply" src="{{ url_for('static', filename='images/reedy-reply.png') }}" alt=""><img class="reedy-pose pose-success" src="{{ url_for('static', filename='images/reedy-success.png') }}" alt=""></span><span class="reedy-status">Discuter avec Reedy</span></button><section id="reedy-chat" class="reedy-chat" aria-label="Discussion avec Reedy" aria-hidden="true"><header><div><strong>Reedy</strong><small>Assistant REED</small></div><button id="reedy-close" type="button" aria-label="Fermer la discussion">×</button></header><div class="reedy-chat-body"><p class="reedy-welcome">Bonjour ! Je suis Reedy, votre compagnon REED. Demandez-moi ce que vous souhaitez savoir.</p><div id="assistant-answer" class="assistant-answer" aria-live="polite">Je suis prêt à vous aider.</div></div><form id="assistant-form" class="assistant-form"><label class="visually-hidden" for="assistant-question">Votre question</label><input id="assistant-question" maxlength="500" placeholder="Écrivez votre question…" required><button type="submit" aria-label="Envoyer la question"><i class="fas fa-paper-plane"></i></button></form></section></aside>
 <section class="contact-band"><div><span class="eyebrow">RESTONS EN CONTACT</span><h2>Une question sur vos démarches ?</h2><p>Les responsables du REED peuvent vous orienter et vous renseigner.</p></div><a class="button button-gold" href="#contact">Nous contacter <span>→</span></a></section>
+{% endblock %}
+{% block extra_js %}
+<script>
+(() => {
+  const form = document.getElementById('assistant-form');
+  const input = document.getElementById('assistant-question');
+  const answer = document.getElementById('assistant-answer');
+  const reedy = document.getElementById('reedy-widget');
+  const reedyToggle = document.getElementById('reedy-toggle');
+  const reedyChat = document.getElementById('reedy-chat');
+  const reedyClose = document.getElementById('reedy-close');
+  const token = document.querySelector('meta[name="csrf-token"]')?.content;
+  const setReedyState = (state, message) => {
+    if (!reedy) return;
+    const activeState = state === 'idle' && reedyChat?.classList.contains('open') ? 'listening' : state;
+    reedy.className = `reedy-widget reedy-${activeState}`;
+    if (activeState === 'idle') reedy.classList.add(['reedy-idle-a', 'reedy-idle-b', 'reedy-idle-c'][Math.floor(Math.random() * 3)]);
+    const bubble = reedy.querySelector('.reedy-bubble');
+    if (bubble && message) bubble.innerHTML = `${message}<small>${activeState === 'thinking' ? 'Je cherche la meilleure réponse…' : 'Assistant REED'}</small>`;
+  };
+  const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const revealAnswer = async (text) => {
+    answer.textContent = '';
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { answer.textContent = text; return; }
+    for (const character of text) { answer.textContent += character; await pause(character === ' ' ? 9 : 15); }
+  };
+  window.setTimeout(() => setReedyState('idle', 'Je suis là si besoin.'), 2500);
+  async function ask(question) {
+    if (!question) return;
+    input.value = question;
+    answer.innerHTML = '<span class="assistant-thinking"><i></i><i></i><i></i> Je réfléchis à votre question…</span>';
+    setReedyState('thinking', 'Je réfléchis…');
+    try {
+      await pause(700 + Math.random() * 700);
+      const response = await fetch('{{ url_for("reed_assistant_api") }}', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': token}, body: JSON.stringify({question})});
+      const data = await response.json();
+      const text = data.answer || data.error || 'Une erreur est survenue. Réessayez plus tard.';
+      if (data.answer) { setReedyState('reply', 'Je vous réponds…'); await revealAnswer(text); }
+      else answer.textContent = text;
+      setReedyState(data.answer ? 'success' : 'reply', data.answer ? 'Voilà ma réponse !' : 'Réessayons ensemble.');
+      window.setTimeout(() => setReedyState('idle', 'Je suis là si besoin.'), 2800);
+    } catch (_) { answer.textContent = 'Impossible de joindre l’assistant. Réessayez plus tard.'; setReedyState('reply', 'Je n’arrive pas à répondre.'); }
+  }
+  form?.addEventListener('submit', (event) => { event.preventDefault(); ask(input.value.trim()); });
+  input?.addEventListener('focus', () => setReedyState('listening', 'Je vous écoute…'));
+  input?.addEventListener('blur', () => window.setTimeout(() => setReedyState('idle', 'Je suis là si besoin.'), 600));
+  const toggleChat = (open) => { reedyChat?.classList.toggle('open', open); reedyChat?.setAttribute('aria-hidden', String(!open)); reedyToggle?.setAttribute('aria-expanded', String(open)); if (open) { input?.focus(); setReedyState('listening', 'Je vous écoute…'); } else setReedyState('idle', 'Je suis là si besoin.'); };
+  reedyToggle?.addEventListener('click', () => toggleChat(!reedyChat?.classList.contains('open')));
+  reedyClose?.addEventListener('click', () => toggleChat(false));
+  document.querySelectorAll('.assistant-suggestions button').forEach((button) => button.addEventListener('click', () => ask(button.textContent)));
+})();
+</script>
 {% endblock %}

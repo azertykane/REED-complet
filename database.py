@@ -33,6 +33,7 @@ class StudentRequest(db.Model):
     # Attribution décidée par l'administration pour les admis au logement
     appartement = db.Column(db.String(100), nullable=True)
     chambre = db.Column(db.String(100), nullable=True)
+    admission_published = db.Column(db.Boolean, nullable=False, default=False)
     
     # File paths for uploaded documents (logement)
     certificat_inscription = db.Column(db.String(300))

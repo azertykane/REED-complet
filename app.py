@@ -19,6 +19,7 @@ import json
 
 from config import Config
 from database import db, StudentRequest, ApplicationStatus
+from reed_assistant import answer_question
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -28,6 +29,8 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 csrf = CSRFProtect(app)
 _login_attempts = defaultdict(list)
 _login_attempts_lock = threading.Lock()
+_assistant_attempts = defaultdict(list)
+_assistant_attempts_lock = threading.Lock()
 
 UPLOAD_MIME_TYPES = {
     'pdf': 'application/pdf',
@@ -93,6 +96,7 @@ def ensure_database_columns():
                 add_column('niveau_etude', 'VARCHAR(10)')
                 add_column('appartement', 'VARCHAR(100)')
                 add_column('chambre', 'VARCHAR(100)')
+                add_column('admission_published', 'BOOLEAN DEFAULT FALSE')
                 
                 conn.commit()
     except Exception as e:
@@ -134,6 +138,18 @@ def allowed_upload(file):
         file.stream.seek(0)
     return False
 
+def allowed_pdf_upload(file):
+    """Accept only a genuine PDF for housing application documents."""
+    if not file or not file.filename or not file.filename.lower().endswith('.pdf'):
+        return False
+    try:
+        file.stream.seek(0)
+        is_pdf = file.stream.read(8).startswith(b'%PDF-')
+        file.stream.seek(0)
+        return is_pdf
+    except (AttributeError, OSError):
+        return False
+
 def client_ip():
     return request.remote_addr or 'unknown'
 
@@ -151,6 +167,16 @@ def record_failed_login(ip_address):
 def clear_failed_logins(ip_address):
     with _login_attempts_lock:
         _login_attempts.pop(ip_address, None)
+
+def assistant_is_rate_limited(ip_address):
+    now = time.time()
+    with _assistant_attempts_lock:
+        attempts = [value for value in _assistant_attempts[ip_address] if now - value < 60]
+        _assistant_attempts[ip_address] = attempts
+        if len(attempts) >= 15:
+            return True
+        attempts.append(now)
+        return False
 
 def get_storage_bucket():
     """Return the configured private Supabase bucket for attachments."""
@@ -286,6 +312,32 @@ def index():
 def information():
     return render_template('information.html')
 
+@app.route('/histoire-reed')
+def histoire_reed():
+    presidents = [
+        {'image': 'images/presidents/1.jpeg', 'name': 'Arona Ngom', 'term': 'Magistère 1 & 4', 'number': '01', 'initials': 'AN'},
+        {'image': 'images/presidents/2.jpeg', 'name': 'Moustapha Sambou (Elhadji)', 'term': 'Magistère 2', 'number': '02', 'initials': 'MS'},
+        {'image': 'images/presidents/3.jpeg', 'name': 'Alassane Diaw', 'term': 'Magistère 3', 'number': '03', 'initials': 'AD'},
+        {'image': 'images/presidents/5.jpeg', 'name': 'Adama Mohamed Mbaye', 'term': 'Magistère 5', 'number': '05', 'initials': 'AM'},
+        {'image': 'images/presidents/6.jpeg', 'name': 'Mamadou Gueye', 'term': 'Magistère 6', 'number': '06', 'initials': 'MG'},
+        {'image': 'images/presidents/7.jpeg', 'name': 'Ousmane Sow', 'term': 'Magistère 7', 'number': '07', 'initials': 'OS'},
+        {'image': 'images/presidents/8.jpeg', 'name': 'Mamadou Lamarana Diallo', 'term': 'Magistère 8', 'number': '08', 'initials': 'MD'},
+        {'image': 'images/presidents/9.jpeg', 'name': 'Moussa Dabo', 'term': 'Magistère 9', 'number': '09', 'initials': 'MD'},
+        {'image': 'images/presidents/10.jpeg', 'name': 'Thione Ngom', 'term': 'Magistère 10', 'number': '10', 'initials': 'TN'},
+        {'image': 'images/presidents/11.jpeg', 'name': 'Ibrahima Sene', 'term': 'Magistère 11 · Actuel', 'number': '11', 'initials': 'IS', 'current': True},
+    ]
+    return render_template('histoire_reed.html', presidents=presidents)
+
+@app.route('/api/assistant', methods=['POST'])
+def reed_assistant_api():
+    if assistant_is_rate_limited(client_ip()):
+        return jsonify({'error': 'Trop de questions. Réessayez dans une minute.'}), 429
+    data = request.get_json(silent=True) or {}
+    question = data.get('question', '')
+    if not isinstance(question, str) or not question.strip() or len(question) > 500:
+        return jsonify({'error': 'Question invalide.'}), 400
+    return jsonify(answer_question(question.strip()))
+
 # CORRECTION: Route formulaire logement avec vérification ouverture/fermeture
 @app.route('/formulaire', methods=['GET', 'POST'])
 def formulaire():
@@ -366,8 +418,8 @@ def formulaire():
                     flash(f'Le fichier {field.replace("_", " ")} est requis', 'error')
                     return redirect(url_for('formulaire'))
                 
-                if not allowed_upload(file):
-                    flash(f'Le fichier {field.replace("_", " ")} doit être au format PDF, PNG ou JPG', 'error')
+                if not allowed_pdf_upload(file):
+                    flash(f'Le fichier {field.replace("_", " ")} doit être au format PDF uniquement', 'error')
                     return redirect(url_for('formulaire'))
             
             db.session.add(new_request)
@@ -376,9 +428,8 @@ def formulaire():
             # Sauvegarder les fichiers
             for field, file_key in files_required.items():
                 file = request.files.get(file_key)
-                if file and file.filename and allowed_upload(file):
-                    ext = file.filename.rsplit('.', 1)[1].lower()
-                    filename = secure_filename(f"{new_request.id}_{field}.{ext}")
+                if file and file.filename and allowed_pdf_upload(file):
+                    filename = secure_filename(f"{new_request.id}_{field}.pdf")
                     stored_filename = save_uploaded_file(file, filename)
                     setattr(new_request, field, stored_filename)
             
@@ -656,6 +707,8 @@ def update_status(request_id):
         if status in ['pending', 'approved', 'rejected']:
             old_status = student_request.status
             student_request.status = status
+            if student_request.request_type == 'logement' and status != 'approved':
+                student_request.admission_published = False
             student_request.admin_notes = notes
             student_request.date_processed = datetime.utcnow()
             db.session.commit()
@@ -670,6 +723,29 @@ def update_status(request_id):
     except Exception:
         db.session.rollback()
         return jsonify({'error': 'Erreur interne du serveur'}), 500
+
+@app.route('/admin/approve-request/<int:request_id>', methods=['POST'])
+def approve_request(request_id):
+    """Approve a request directly from its administrative detail page."""
+    if not session.get('admin_logged_in'):
+        flash('Veuillez vous connecter', 'error')
+        return redirect(url_for('admin_login'))
+
+    student_request = StudentRequest.query.get_or_404(request_id)
+    try:
+        was_approved = student_request.status == 'approved'
+        student_request.status = 'approved'
+        student_request.date_processed = datetime.utcnow()
+        if student_request.request_type == 'logement':
+            student_request.admission_published = False
+        db.session.commit()
+        if not was_approved:
+            send_status_email(student_request, 'approved', '')
+        flash('Demande approuvée. Vous pouvez maintenant saisir l’attribution.', 'success')
+    except Exception:
+        db.session.rollback()
+        flash('Impossible d’approuver cette demande.', 'error')
+    return redirect(url_for('view_request', request_id=request_id))
 
 @app.route('/admin/logement-allocation/<int:request_id>', methods=['POST'])
 def update_logement_allocation(request_id):
@@ -695,11 +771,34 @@ def update_logement_allocation(request_id):
     try:
         student_request.appartement = appartement or None
         student_request.chambre = chambre or None
+        student_request.admission_published = False
         db.session.commit()
-        flash('Attribution du logement enregistrée.', 'success')
+        flash('Attribution enregistrée. Publiez maintenant l’admission pour l’afficher sur la liste publique.', 'success')
     except Exception:
         db.session.rollback()
         flash('Impossible d’enregistrer l’attribution.', 'error')
+    return redirect(url_for('view_request', request_id=request_id))
+
+@app.route('/admin/logement-publish/<int:request_id>', methods=['POST'])
+def publish_logement_admission(request_id):
+    """Publish a fully allocated approved housing request on the public admitted list."""
+    if not session.get('admin_logged_in'):
+        flash('Veuillez vous connecter', 'error')
+        return redirect(url_for('admin_login'))
+
+    student_request = StudentRequest.query.get_or_404(request_id)
+    if student_request.request_type != 'logement' or student_request.status != 'approved':
+        flash('Seule une demande de logement approuvée peut être publiée.', 'error')
+    elif not student_request.appartement or not student_request.chambre:
+        flash('Renseignez l’appartement et la chambre avant de publier l’admission.', 'error')
+    else:
+        try:
+            student_request.admission_published = True
+            db.session.commit()
+            flash('Admission publiée dans la liste publique des admis.', 'success')
+        except Exception:
+            db.session.rollback()
+            flash('Impossible de publier cette admission.', 'error')
     return redirect(url_for('view_request', request_id=request_id))
 
 def send_status_email(student, status, notes):
@@ -1241,9 +1340,9 @@ def health():
 def admis():
     try:
         admis_list = (StudentRequest.query
-                      .filter_by(request_type='logement', status='approved')
-                      .order_by(StudentRequest.nom.asc(), StudentRequest.prenom.asc())
-                      .all())
+                       .filter_by(request_type='logement', status='approved', admission_published=True)
+                       .order_by(StudentRequest.nom.asc(), StudentRequest.prenom.asc())
+                       .all())
         return render_template('admis.html', admis=admis_list)
     except Exception:
         return render_template('admis.html', admis=[])
@@ -1435,13 +1534,86 @@ def admin_application_status():
     bourse_count = StudentRequest.query.filter_by(request_type='bourse').count()
     logement_pending = StudentRequest.query.filter_by(request_type='logement', status='pending').count()
     bourse_pending = StudentRequest.query.filter_by(request_type='bourse', status='pending').count()
+    logement_ready_to_publish = (StudentRequest.query
+                                  .filter_by(request_type='logement', status='approved', admission_published=False)
+                                  .filter(StudentRequest.appartement.isnot(None), StudentRequest.chambre.isnot(None))
+                                  .filter(StudentRequest.appartement != '', StudentRequest.chambre != '')
+                                  .count())
+    logement_published = StudentRequest.query.filter_by(
+        request_type='logement', status='approved', admission_published=True
+    ).count()
     
     return render_template('admin_application_status.html', 
                          app_status=app_status,
                          logement_count=logement_count,
                          bourse_count=bourse_count,
                          logement_pending=logement_pending,
-                         bourse_pending=bourse_pending)
+                         bourse_pending=bourse_pending,
+                         logement_ready_to_publish=logement_ready_to_publish,
+                         logement_published=logement_published)
+
+@app.route('/admin/logement-publish-all', methods=['POST'])
+def publish_all_logement_admissions():
+    """Publish every approved housing request with a complete allocation at once."""
+    if not session.get('admin_logged_in'):
+        flash('Veuillez vous connecter', 'error')
+        return redirect(url_for('admin_login'))
+    try:
+        ready_requests = (StudentRequest.query
+                          .filter_by(request_type='logement', status='approved', admission_published=False)
+                          .filter(StudentRequest.appartement.isnot(None), StudentRequest.chambre.isnot(None))
+                          .filter(StudentRequest.appartement != '', StudentRequest.chambre != '')
+                          .all())
+        for student_request in ready_requests:
+            student_request.admission_published = True
+        db.session.commit()
+        flash(f'{len(ready_requests)} admission(s) logement publiée(s) dans la liste publique.', 'success')
+    except Exception:
+        db.session.rollback()
+        flash('Impossible de publier les admissions sélectionnées.', 'error')
+    return redirect(url_for('admin_application_status'))
+
+@app.route('/admin/reset-campaign/<request_type>', methods=['POST'])
+def reset_campaign(request_type):
+    """Permanently remove one completed campaign and its stored attachments."""
+    if not session.get('admin_logged_in'):
+        flash('Veuillez vous connecter', 'error')
+        return redirect(url_for('admin_login'))
+    if request_type not in {'logement', 'bourse'}:
+        flash('Campagne invalide.', 'error')
+        return redirect(url_for('admin_application_status'))
+
+    expected_confirmation = f'SUPPRIMER {request_type.upper()}'
+    if request.form.get('confirmation', '').strip().upper() != expected_confirmation:
+        flash(f'Confirmation incorrecte. Saisissez exactement « {expected_confirmation} ».', 'error')
+        return redirect(url_for('admin_application_status'))
+
+    requests_to_remove = StudentRequest.query.filter_by(request_type=request_type).all()
+    filenames = []
+    for student_request in requests_to_remove:
+        filenames.extend([
+            student_request.certificat_inscription, student_request.certificat_residence,
+            student_request.demande_manuscrite, student_request.carte_membre_reed,
+            student_request.copie_cni, student_request.certificat_scolarite,
+            student_request.bulletin_s2,
+        ])
+        db.session.delete(student_request)
+    app_status = ApplicationStatus.query.first()
+    if app_status:
+        setattr(app_status, f'{request_type}_open', False)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        flash('La réinitialisation a échoué. Les dépôts ont été conservés.', 'error')
+        return redirect(url_for('admin_application_status'))
+
+    try:
+        delete_uploaded_files(filenames)
+        flash(f'Campagne {request_type} réinitialisée : {len(requests_to_remove)} ancien(s) dépôt(s) et leurs documents ont été supprimés.', 'success')
+    except Exception:
+        flash(f'Les {len(requests_to_remove)} dépôts {request_type} ont été supprimés et la campagne fermée, mais certains documents doivent être vérifiés dans le stockage.', 'warning')
+    return redirect(url_for('admin_application_status'))
 
 @app.route('/admin/export/logement/pdf')
 def export_logement_pdf():
@@ -1449,7 +1621,7 @@ def export_logement_pdf():
     if not session.get('admin_logged_in'):
         return redirect(url_for('admin_login'))
     
-    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib import colors
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -1462,7 +1634,7 @@ def export_logement_pdf():
     logements = StudentRequest.query.filter_by(request_type='logement').order_by(StudentRequest.date_submitted.desc()).all()
     
     buffer = io.BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1*cm, leftMargin=1*cm, topMargin=1*cm, bottomMargin=1*cm)
+    doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=0.8*cm, leftMargin=0.8*cm, topMargin=1*cm, bottomMargin=1*cm)
     elements = []
     
     # Styles
@@ -1477,18 +1649,18 @@ def export_logement_pdf():
     elements.append(Spacer(1, 10))
     
     # Données du tableau
-    data = [['ID', 'Nom', 'Prénom', 'Email', 'Téléphone', 'Région', 'Statut', 'Date']]
+    data = [['ID', 'Nom', 'Prénom', 'Email', 'Téléphone', 'Profil', 'Statut', 'Date']]
     
     for req in logements:
         status = "En attente" if req.status == 'pending' else ("Approuvé" if req.status == 'approved' else "Rejeté")
         data.append([
             str(req.id), req.nom, req.prenom, req.email, req.telephone,
-            req.region_universitaire or '-', status,
+            'Nouveau bachelier' if req.nouveau_bachelier else (req.niveau_etude or 'Non renseigné'), status,
             req.date_submitted.strftime('%d/%m/%Y')
         ])
     
     # Créer le tableau
-    table = Table(data, repeatRows=1)
+    table = Table(data, repeatRows=1, colWidths=[.8*cm, 2.1*cm, 2.1*cm, 4.3*cm, 2.6*cm, 3*cm, 2*cm, 1.8*cm])
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1E3A8A')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
@@ -1519,7 +1691,7 @@ def export_bourse_pdf():
     if not session.get('admin_logged_in'):
         return redirect(url_for('admin_login'))
     
-    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib import colors
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -1675,7 +1847,7 @@ def export_admis_logement_pdf():
     if not session.get('admin_logged_in'):
         return redirect(url_for('admin_login'))
     
-    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib import colors
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -1683,10 +1855,13 @@ def export_admis_logement_pdf():
     import io
     
     # Récupérer les données
-    admis = StudentRequest.query.filter_by(request_type='logement', status='approved').order_by(StudentRequest.nom).all()
+    admis = (StudentRequest.query
+             .filter_by(request_type='logement', status='approved', admission_published=True)
+             .order_by(StudentRequest.nom)
+             .all())
     
     buffer = io.BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=1*cm, leftMargin=1*cm, topMargin=1*cm, bottomMargin=1*cm)
+    doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=0.8*cm, leftMargin=0.8*cm, topMargin=1*cm, bottomMargin=1*cm)
     elements = []
     
     # Styles
@@ -1699,17 +1874,16 @@ def export_admis_logement_pdf():
     elements.append(Spacer(1, 10))
     
     # Données du tableau
-    data = [['ID', 'Nom', 'Prénom', 'Email', 'Téléphone', 'Région', "Date d'approbation"]]
+    data = [['ID', 'Nom', 'Prénom', 'Appartement', 'Chambre', "Date d'approbation"]]
     
     for req in admis:
         data.append([
-            str(req.id), req.nom, req.prenom, req.email, req.telephone,
-            req.region_universitaire or '-',
+            str(req.id), req.nom, req.prenom, req.appartement or '-', req.chambre or '-',
             req.date_processed.strftime('%d/%m/%Y') if req.date_processed else '-'
         ])
     
     # Créer le tableau
-    table = Table(data, repeatRows=1)
+    table = Table(data, repeatRows=1, colWidths=[1*cm, 3.2*cm, 3.2*cm, 5*cm, 4*cm, 3.5*cm])
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F59E0B')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),

@@ -231,6 +231,37 @@
         </div>
     </div>
 
+    <div class="row mt-2">
+        <div class="col-lg-6 mb-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5><i class="fas fa-bullhorn text-success me-2"></i>Publier les admis logement</h5>
+                    <p class="text-muted">{{ logement_ready_to_publish }} dossier(s) approuvé(s), avec appartement et chambre, sont prêts à être publiés. {{ logement_published }} admission(s) sont déjà publiques.</p>
+                    <form method="post" action="{{ url_for('publish_all_logement_admissions') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-success" type="submit" {% if not logement_ready_to_publish %}disabled{% endif %}><i class="fas fa-globe me-2"></i>Publier tous les dossiers prêts</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card border-danger shadow-sm h-100">
+                <div class="card-body p-4">
+                    <h5 class="text-danger"><i class="fas fa-triangle-exclamation me-2"></i>Réinitialiser une campagne</h5>
+                    <p class="text-muted small">Cette action ferme la campagne, supprime définitivement ses dépôts et les documents associés.</p>
+                    <div class="row g-3">
+                        <form class="col-md-6" method="post" action="{{ url_for('reset_campaign', request_type='logement') }}" onsubmit="return confirm('Supprimer définitivement toutes les demandes logement ?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="form-label small">Saisissez SUPPRIMER LOGEMENT</label><input class="form-control form-control-sm mb-2" name="confirmation" required autocomplete="off"><button class="btn btn-outline-danger btn-sm w-100" type="submit">Effacer logement</button>
+                        </form>
+                        <form class="col-md-6" method="post" action="{{ url_for('reset_campaign', request_type='bourse') }}" onsubmit="return confirm('Supprimer définitivement toutes les demandes bourse ?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="form-label small">Saisissez SUPPRIMER BOURSE</label><input class="form-control form-control-sm mb-2" name="confirmation" required autocomplete="off"><button class="btn btn-outline-danger btn-sm w-100" type="submit">Effacer bourse</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Save Form -->
     <div class="row mt-4">
         <div class="col-12">
