@@ -198,9 +198,14 @@ def save_uploaded_file(file, filename):
     bucket = get_storage_bucket()
     if bucket:
         object_path = f'requests/{filename}'
+        # storage3 expects file bytes (or a filesystem path), not Flask's
+        # temporary SpooledTemporaryFile stream.
+        content = file.read()
+        if not content:
+            raise ValueError('Le fichier envoyé est vide.')
         bucket.upload(
             path=object_path,
-            file=file.stream,
+            file=content,
             file_options={
                 'content-type': UPLOAD_MIME_TYPES[filename.rsplit('.', 1)[1].lower()],
                 'upsert': 'false'
