@@ -3,7 +3,7 @@ import time
 import threading
 import hmac
 from collections import defaultdict
-from flask import Flask, render_template, request, redirect, url_for, flash, send_file, jsonify, session, send_from_directory
+from flask import Flask, Response, render_template, request, redirect, url_for, flash, send_file, jsonify, session, send_from_directory
 from flask_wtf.csrf import CSRFProtect, CSRFError
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -309,6 +309,28 @@ def send_email_async(to_email, subject, body):
         print(f"Erreur dans send_email_async: {str(e)}")
 
 # Routes
+@app.route('/robots.txt')
+def robots_txt():
+    """Tell search engines which public pages they may crawl."""
+    return Response(
+        'User-agent: *\n'
+        'Allow: /\n'
+        'Disallow: /admin/\n'
+        'Disallow: /uploads/\n'
+        f'Sitemap: {app.config["SITE_URL"]}/sitemap.xml\n',
+        mimetype='text/plain'
+    )
+
+@app.route('/sitemap.xml')
+def sitemap_xml():
+    """Expose the public REED pages for Search Console and search engines."""
+    public_routes = ('index', 'information', 'histoire_reed', 'formulaire', 'bourse_info_page', 'admis')
+    base_url = app.config['SITE_URL']
+    urls = [f'{base_url}{url_for(endpoint)}' for endpoint in public_routes]
+    entries = ''.join(f'  <url><loc>{url}</loc></url>\n' for url in urls)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{entries}</urlset>'
+    return Response(xml, mimetype='application/xml')
+
 @app.route('/')
 def index():
     return render_template('index.html')

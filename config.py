@@ -39,6 +39,9 @@ class Config:
     SUPABASE_STORAGE_BUCKET = os.environ.get('SUPABASE_STORAGE_BUCKET', 'Reed-Doc')
     USE_SUPABASE_STORAGE = bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
 
+    # Public canonical URL used by search engines and the XML sitemap.
+    SITE_URL = os.environ.get('SITE_URL', 'https://reed-diamniadio.com').rstrip('/')
+
     # Local fallback is for development only.
     UPLOAD_FOLDER = os.path.join(os.getcwd(), 'static/uploads')  # Chemin absolu
     ALLOWED_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg', 'mp4', 'mov', 'webm'}

@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Rassemblement des Élèves et Étudiants De Diamniadio{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}REED Diamniadio accompagne les élèves et étudiants avec les demandes de logement, de bourse et les informations utiles à leur parcours.{% endblock %}">
+    <link rel="canonical" href="{{ config.SITE_URL }}{{ request.path }}">
+    <meta property="og:site_name" content="REED Diamniadio">
+    <meta property="og:locale" content="fr_SN">
+    <meta property="og:type" content="website">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/reed-logo.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/reed-logo.png') }}">
     <!-- Google Fonts pour une meilleure lisibilité -->
